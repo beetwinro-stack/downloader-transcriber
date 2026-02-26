@@ -12,7 +12,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-openai_client = AsyncOpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+def get_openai_client():
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY environment variable is not set")
+    return AsyncOpenAI(api_key=api_key)
 
 MAX_WHISPER_SIZE = 19 * 1024 * 1024
 
@@ -98,7 +102,7 @@ async def transcribe(path: str, language: Optional[str] = None) -> Tuple[Optiona
             )
             if language and language != "auto":
                 kwargs["language"] = language
-            response = await openai_client.audio.transcriptions.create(**kwargs)
+            response = await get_openai_client().audio.transcriptions.create(**kwargs)
 
         raw = response.model_dump()
         text = raw.get("text", "").strip()
@@ -116,7 +120,7 @@ async def transcribe(path: str, language: Optional[str] = None) -> Tuple[Optiona
 
 async def refine_with_gpt(text: str, language: str) -> str:
     try:
-        response = await openai_client.chat.completions.create(
+        response = await get_openai_client().chat.completions.create(
             model="gpt-4o",
             messages=[
                 {"role": "system", "content": GPT_SYSTEM_PROMPT},
